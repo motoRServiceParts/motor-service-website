@@ -43,7 +43,41 @@ a{color:#e6a52e}
 <p id="photoCount" style="text-align:center;color:#e6a52e">Додано фото: 0</p>
 
 <div style="text-align:center;color:#aab2bb;font-weight:bold">АБО</div>
+<label for="phone" style="display:block;margin-top:20px;font-size:17px;font-weight:bold">
 
+Ваш номер телефону *
+
+</label>
+
+<div style="display:flex;align-items:center;margin-top:10px;background:#202b36;border:2px solid #e6a52e;border-radius:10px;padding:5px 12px">
+
+<span style="font-size:22px;font-weight:bold;color:white">+38</span>
+
+<input
+
+id="phone"
+
+type="tel"
+
+inputmode="numeric"
+
+maxlength="10"
+
+placeholder="0__ ___ __ __"
+
+autocomplete="tel-national"
+
+style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:white;font-size:22px;padding:14px 8px"
+
+>
+
+</div>
+
+<p style="font-size:13px;color:#aab2bb;margin-top:6px">
+
+Введіть 10 цифр номера телефону, починаючи з 0.
+
+</p>
 <textarea id="message" placeholder="Опишіть, які запчастини вам потрібні або вкажіть дані двигуна (необов'язково)"></textarea>
 
 <button class="send" onclick="sendRequest()">НАДІСЛАТИ ЗАПИТ</button>
@@ -69,7 +103,14 @@ async function sendRequest(){
 const status=document.getElementById('status');
 const photo=document.getElementById('photo');
 const message=document.getElementById('message').value;
+const phone=document.getElementById('phone').value.replace(/\D/g,'');
 const files=[...selectedPhotos];
+
+if(!/^0\d{9}$/.test(phone)){
+status.textContent='Будь ласка, введіть правильний номер телефону.';
+document.getElementById('phone').focus();
+return;
+}
 
 if(!message.trim() && files.length===0){
 status.textContent='Додайте фото або короткий опис.';
@@ -77,7 +118,7 @@ return;
 }
 
 const data=new FormData();
-data.append('message',message || 'Новий запит із сайту Motor Service');
+data.append('message','Телефон: +38'+phone+'\n'+(message || 'Новий запит із сайту Motor Service'));
 files.forEach(file=>data.append('files',file));
 
 status.textContent='Надсилаємо...';
@@ -95,6 +136,7 @@ photo.value='';
 selectedPhotos=[];
 document.getElementById('photoCount').textContent='Додано фото: 0';
 document.getElementById('message').value='';
+  document.getElementById('phone').value='';
 }catch(error){
 status.textContent='Не вдалося надіслати. Спробуйте ще раз або зателефонуйте нам.';
 }
