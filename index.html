@@ -1,154 +1,121 @@
 
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Motor Service | Запчастини до двигунів</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#111820;color:white;font-family:Arial,sans-serif}
-header{text-align:center;padding:35px 20px 20px}
-.logo{font-size:30px;font-weight:900;letter-spacing:2px}
-.logo span{color:#e6a52e}
-.subtitle{color:#c4cbd2;margin-top:10px}
-main{max-width:560px;margin:25px auto;padding:20px}
-h1{text-align:center;font-size:27px;line-height:1.3}
-.intro{text-align:center;color:#c4cbd2;line-height:1.5}
-.choice{display:block;width:100%;padding:25px 15px;margin:18px 0;border:0;border-radius:12px;background:#e6a52e;color:#111820;font-size:21px;font-weight:bold}
-.choice small{display:block;font-size:14px;margin-top:8px;font-weight:normal}
-textarea{width:100%;min-height:85px;padding:13px;border-radius:9px;border:1px solid #59636e;background:#202b36;color:white;font-size:16px;margin-top:15px}
-.send{width:100%;padding:17px;background:#e6a52e;border:0;border-radius:9px;font-weight:bold;font-size:17px;margin-top:15px}
-footer{text-align:center;padding:25px;color:#aab2bb;font-size:14px}
-a{color:#e6a52e}
-#photo{display:none}
-</style>
-</head>
-<body>
-<header>
-<div class="logo">MOTOR <span>SERVICE</span></div>
-<div class="subtitle">DEUTZ • PERKINS • CUMMINS • CAT • LIEBHERR • MITSUBISHI • JOHN DEERE • YANMAR • KUBOTA • VOLVO PENTA</div>
-</header>
+import os
+import requests
+from flask import Flask, request, jsonify
 
-<main>
-<h1>Потрібні запчастини до двигуна?</h1>
-<p class="intro">Надішліть нам фото або короткий опис. Ми допоможемо підібрати потрібні деталі.</p>
+app = Flask(__name__)
 
-<button class="choice" onclick="document.getElementById('photo').click()">
-📷 СФОТОГРАФУВАТИ
-<small>Фото деталі, двигуна або таблички</small>
-</button>
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+APP_SECRET = os.environ.get("APP_SECRET")
 
-<input id="photo" type="file" accept="image/*" capture="environment" multiple onchange="addPhotos(this)">
-<p id="photoCount" style="text-align:center;color:#e6a52e">Додано фото: 0</p>
+TELEGRAM_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
-<div style="text-align:center;color:#aab2bb;font-weight:bold">АБО</div>
-<label for="phone" style="display:block;margin-top:20px;font-size:17px;font-weight:bold">
 
-Ваш номер телефону *
+@app.after_request
+def add_cors(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS, GET"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    return response
 
-</label>
 
-<div style="display:flex;align-items:center;margin-top:10px;background:#202b36;border:2px solid #e6a52e;border-radius:10px;padding:5px 12px">
+@app.route("/", methods=["GET"])
+def home():
+    return "Motor Service Telegram server is running!"
 
-<span style="font-size:22px;font-weight:bold;color:white">+38</span>
 
-<input
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"})
 
-id="phone"
 
-type="tel"
+@app.route("/submit", methods=["POST", "OPTIONS"])
+def submit():
 
-inputmode="numeric"
+    if request.method == "OPTIONS":
+        return "", 204
 
-maxlength="10"
+    if not BOT_TOKEN or not CHAT_ID:
+        return jsonify({
+            "success": False,
+            "error": "Telegram configuration missing"
+        }), 500
 
-placeholder="0__ ___ __ __"
+    if APP_SECRET:
+        if request.headers.get("X-App-Secret") != APP_SECRET:
+            return jsonify({
+                "success": False,
+                "error": "Unauthorized"
+            }), 401
 
-autocomplete="tel-national"
+    message = request.form.get("message", "").strip()
+    photos = request.files.getlist("files")
 
-style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:white;font-size:22px;padding:14px 8px"
+    if not message and not photos:
+        return jsonify({
+            "success": False,
+            "error": "Empty request"
+        }), 400
 
->
+    try:
 
-</div>
+        if message:
+            result = requests.post(
+                TELEGRAM_URL + "/sendMessage",
+                data={
+                    "chat_id": CHAT_ID,
+                    "text": "🔧 MOTOR SERVICE\n\n" + message
+                },
+                timeout=30
+            )
 
-<p style="font-size:13px;color:#aab2bb;margin-top:6px">
+            result.raise_for_status()
 
-Введіть 10 цифр номера телефону, починаючи з 0.
+            if not result.json().get("ok"):
+                raise Exception("Telegram message failed")
 
-</p>
-<textarea id="message" placeholder="Опишіть, які запчастини вам потрібні або вкажіть дані двигуна (необов'язково)"></textarea>
+        for photo in photos:
 
-<button class="send" onclick="sendRequest()">НАДІСЛАТИ ЗАПИТ</button>
+            if not photo.filename:
+                continue
 
-<p id="status" style="text-align:center"></p>
+            result = requests.post(
+                TELEGRAM_URL + "/sendPhoto",
+                data={
+                    "chat_id": CHAT_ID
+                },
+                files={
+                    "photo": (
+                        photo.filename,
+                        photo.stream,
+                        photo.mimetype or "image/jpeg"
+                    )
+                },
+                timeout=60
+            )
 
-<a href="tel:+380966710487" style="display:block;text-align:center;margin:5px 0 0;color:#e6a52e;font-size:18px">
-📞 +38 096 671 04 87
-</a>
+            result.raise_for_status()
 
-</main>
+            if not result.json().get("ok"):
+                raise Exception("Telegram photo failed")
 
-<a href="tel:+380966710487" style="display:block;text-align:center;margin:12px 0 15px;color:#e6a52e;font-size:18px">
-📞 +38 096 671 04 87
-</a>
+        return jsonify({
+            "success": True
+        })
 
-</main>
+    except Exception as error:
 
-<script>
-<script>
-let selectedPhotos = [];
+        app.logger.exception("Telegram submission failed")
 
-function addPhotos(input){
-selectedPhotos = [...selectedPhotos, ...input.files];
-document.getElementById('photoCount').textContent =
-'Dодано фото: ' + selectedPhotos.length;
-input.value = '';
-}
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 500
 
-async function sendRequest(){
-const status=document.getElementById('status');
-const photo=document.getElementById('photo');
-const message=document.getElementById('message').value;
-const phone=document.getElementById('phone').value.replace(/\D/g,'');
-const files=[...selectedPhotos];
 
-if(!/^0\d{9}$/.test(phone)){
-status.textContent='Будь ласка, введіть правильний номер телефону.';
-document.getElementById('phone').focus();
-return;
-}
-
-if(!message.trim() && files.length===0){
-status.textContent='Додайте фото або короткий опис.';
-return;
-}
-
-const data=new FormData();
-data.append('message','Телефон: +38'+phone+'\n'+(message || 'Новий запит із сайту Motor Service'));
-files.forEach(file=>data.append('files',file));
-
-status.textContent='Надсилаємо...';
-
-try{
-const response=await fetch('https://motor-service-telegram.onrender.com/submit',{
-method:'POST',
-body:data
-});
-
-if(!response.ok)throw new Error('Помилка сервера');
-
-status.textContent='Дякуємо! Ваш запит надіслано.';
-photo.value='';
-selectedPhotos=[];
-document.getElementById('photoCount').textContent='Додано фото: 0';
-document.getElementById('message').value='';
-  document.getElementById('phone').value='';
-}catch(error){
-status.textContent='Не вдалося надіслати. Спробуйте ще раз або зателефонуйте нам.';
-}
-}
-</script>
-</body>
-</html>
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
