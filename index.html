@@ -39,7 +39,8 @@ a{color:#e6a52e}
 <small>Фото деталі, двигуна або таблички</small>
 </button>
 
-<input id="photo" type="file" accept="image/*" capture="environment" multiple>
+<input id="photo" type="file" accept="image/*" capture="environment" multiple onchange="addPhotos(this)">
+<p id="photoCount" style="text-align:center;color:#e6a52e">Додано фото: 0</p>
 
 <div style="text-align:center;color:#aab2bb;font-weight:bold">АБО</div>
 
@@ -55,11 +56,21 @@ a{color:#e6a52e}
 </footer>
 
 <script>
+<script>
+let selectedPhotos = [];
+
+function addPhotos(input){
+selectedPhotos = [...selectedPhotos, ...input.files];
+document.getElementById('photoCount').textContent =
+'Dодано фото: ' + selectedPhotos.length;
+input.value = '';
+}
+
 async function sendRequest(){
 const status=document.getElementById('status');
 const photo=document.getElementById('photo');
 const message=document.getElementById('message').value;
-const files=[...photo.files];
+const files=[...selectedPhotos];
 
 if(!message.trim() && files.length===0){
 status.textContent='Додайте фото або короткий опис.';
@@ -82,6 +93,8 @@ if(!response.ok)throw new Error('Помилка сервера');
 
 status.textContent='Дякуємо! Ваш запит надіслано.';
 photo.value='';
+selectedPhotos=[];
+document.getElementById('photoCount').textContent='Додано фото: 0';
 document.getElementById('message').value='';
 }catch(error){
 status.textContent='Не вдалося надіслати. Спробуйте ще раз або зателефонуйте нам.';
